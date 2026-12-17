@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 /*
  * This file includes a teleop (driver-controlled) file for the Mecanum Drive goBILDA® StarterBot Base
@@ -28,6 +29,23 @@ public class Mecanum extends OpMode {
     private CRServo leftIntakeServo = null;
     private CRServo rightIntakeServo = null;
 
+    // Outtake hardware
+    private DcMotorEx pollenMotor = null;
+    private DcMotorEx nectarMotor = null;
+    private CRServo pollenServo = null;
+    private CRServo nectarServo = null;
+
+    // Outtake motor speeds (fraction of max speed)
+    private static final double POLLEN_SPEED = 0.56;
+    private static final double NECTAR_SPEED = 0.84;
+    // Servo powers: negative = counterclockwise, positive = clockwise
+    private static final double POLLEN_SERVO_POWER = -1.0;
+    private static final double NECTAR_SERVO_POWER = 1.0;
+    // Motors count as "at speed" once within this fraction of their target velocity
+    private static final double AT_SPEED_TOLERANCE = 0.95;
+    // Safety fallback: start the servos anyway after this many seconds of spin-up
+    private static final double SPIN_UP_TIMEOUT_SEC = 2.0;
+
     // Set up a variable for each drive wheel to save power level for telemetry.
     double leftFrontPower;
     double rightFrontPower;
@@ -45,6 +63,16 @@ public class Mecanum extends OpMode {
 
     private IntakeState intakeState = IntakeState.OFF;
     private boolean aPressedPrev = false;
+
+    private enum OuttakeState {
+        OFF,
+        SPINNING_UP,
+        RUNNING
+    }
+
+    private OuttakeState outtakeState = OuttakeState.OFF;
+    private boolean squarePressedPrev = false;
+    private final ElapsedTime spinUpTimer = new ElapsedTime();
 
     /*
      * Code to run ONCE when the driver hits INIT
@@ -64,6 +92,23 @@ public class Mecanum extends OpMode {
         intake = hardwareMap.get(DcMotorEx.class, "intake");
         leftIntakeServo = hardwareMap.get(CRServo.class, "left_intake_servo");
         rightIntakeServo = hardwareMap.get(CRServo.class, "right_intake_servo");
+        pollenMotor = hardwareMap.get(DcMotorEx.class, "pollen");
+        nectarMotor = hardwareMap.get(DcMotorEx.class, "nectar");
+        pollenServo = hardwareMap.get(CRServo.class, "pollen_servo");
+        nectarServo = hardwareMap.get(CRServo.class, "nectar_servo");
+
+        /*
+         * Run the outtake motors with encoder velocity control so that setPower() holds a
+         * consistent speed (as a fraction of max) and we can read back the actual velocity.
+         */
+        pollenMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        nectarMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        pollenMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        nectarMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        pollenMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        nectarMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        pollenServo.setPower(0);
+        nectarServo.setPower(0);
 
         /*
          * To drive forward, most robots need the motor on one side to be reversed,
@@ -162,11 +207,58 @@ public class Mecanum extends OpMode {
         aPressedPrev = aPressedNow;
 
         /*
+         * Outtake: pressing square toggles the outtake on/off. When turned on, the pollen and
+         * nectar motors spin up first; once both reach their target speed the servos start.
+         */
+        boolean squarePressedNow = gamepad1.square;
+        if (squarePressedNow && !squarePressedPrev) {
+            if (outtakeState == OuttakeState.OFF) {
+                outtakeState = OuttakeState.SPINNING_UP;
+                spinUpTimer.reset();
+            } else {
+                outtakeState = OuttakeState.OFF;
+            }
+        }
+        squarePressedPrev = squarePressedNow;
+
+        double pollenTarget = POLLEN_SPEED * pollenMotor.getMotorType().getAchieveableMaxTicksPerSecond();
+        double nectarTarget = NECTAR_SPEED * nectarMotor.getMotorType().getAchieveableMaxTicksPerSecond();
+
+        switch (outtakeState) {
+            case OFF:
+                pollenMotor.setPower(0);
+                nectarMotor.setPower(0);
+                pollenServo.setPower(0);
+                nectarServo.setPower(0);
+                break;
+            case SPINNING_UP:
+                pollenMotor.setPower(POLLEN_SPEED);
+                nectarMotor.setPower(NECTAR_SPEED);
+                pollenServo.setPower(0);
+                nectarServo.setPower(0);
+                boolean pollenAtSpeed = Math.abs(pollenMotor.getVelocity()) >= pollenTarget * AT_SPEED_TOLERANCE;
+                boolean nectarAtSpeed = Math.abs(nectarMotor.getVelocity()) >= nectarTarget * AT_SPEED_TOLERANCE;
+                if ((pollenAtSpeed && nectarAtSpeed) || spinUpTimer.seconds() > SPIN_UP_TIMEOUT_SEC) {
+                    outtakeState = OuttakeState.RUNNING;
+                }
+                break;
+            case RUNNING:
+                pollenMotor.setPower(POLLEN_SPEED);
+                nectarMotor.setPower(NECTAR_SPEED);
+                pollenServo.setPower(POLLEN_SERVO_POWER);
+                nectarServo.setPower(NECTAR_SERVO_POWER);
+                break;
+        }
+
+        /*
          * Show motor powers on the Driver Station via telemetry.
          */
         telemetry.addData("Motors", "FL (%.2f), FR (%.2f), BL(%.2f), BR(%.2f)",
                 leftFrontPower, rightFrontPower, leftBackPower, rightBackPower);
         telemetry.addData("Servos", "SPower (%.2f)", intakePower, intakePower);
+        telemetry.addData("Outtake", outtakeState);
+        telemetry.addData("Pollen vel", "%.0f / %.0f tps", pollenMotor.getVelocity(), pollenTarget);
+        telemetry.addData("Nectar vel", "%.0f / %.0f tps", nectarMotor.getVelocity(), nectarTarget);
 
     }
 
@@ -175,6 +267,10 @@ public class Mecanum extends OpMode {
      */
     @Override
     public void stop() {
+        pollenMotor.setPower(0);
+        nectarMotor.setPower(0);
+        pollenServo.setPower(0);
+        nectarServo.setPower(0);
     }
 
     void mecanumDrive(double forward, double strafe, double rotate){
