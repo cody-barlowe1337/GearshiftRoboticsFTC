@@ -37,7 +37,7 @@ public class BiobuzzAutoGS extends OpMode {
     // Hardware
     private Follower follower;
     private DcMotorEx outtake;
-    private CRServo pollenServo;
+
     private Limelight3A limelight;
 
     // Timers & State
@@ -74,8 +74,6 @@ public class BiobuzzAutoGS extends OpMode {
         outtake = hardwareMap.get(DcMotorEx.class, "outtake");
         outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        pollenServo = hardwareMap.get(CRServo.class, "pollenServo");
-        pollenServo.setPower(SERVO_STOP_POWER);
 
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
@@ -121,7 +119,7 @@ public class BiobuzzAutoGS extends OpMode {
         switch (state) {
             case SPIN_UP_FIRST:
                 if (isOuttakeAtSpeed()) {
-                    if (pollenServo != null) pollenServo.setPower(SERVO_SHOOT_POWER);
+
                     stateTimer.reset();
                     state = AutoState.SHOOT_FIRST;
                 }
@@ -129,7 +127,7 @@ public class BiobuzzAutoGS extends OpMode {
 
             case SHOOT_FIRST:
                 if (stateTimer.seconds() >= SHOT_DURATION_SEC) {
-                    if (pollenServo != null) pollenServo.setPower(SERVO_STOP_POWER);
+
                     if (outtake != null) outtake.setVelocity(0.0);
                     if (follower != null) follower.follow(toFlowerPath);
                     state = AutoState.GO_TO_FLOWER;
@@ -161,7 +159,7 @@ public class BiobuzzAutoGS extends OpMode {
             case WAIT_FOR_APRILTAG:
                 if (outtake != null) outtake.setVelocity(TARGET_OUTTAKE_VELOCITY);
                 if (isAprilTagVisible() && isOuttakeAtSpeed()) {
-                    if (pollenServo != null) pollenServo.setPower(SERVO_SHOOT_POWER);
+
                     stateTimer.reset();
                     state = AutoState.SHOOT_SECOND;
                 }
@@ -191,9 +189,6 @@ public class BiobuzzAutoGS extends OpMode {
 
     @Override
     public void stop() {
-        if (pollenServo != null) {
-            pollenServo.setPower(SERVO_STOP_POWER);
-        }
         if (outtake != null) {
             outtake.setVelocity(0.0);
         }
@@ -213,7 +208,6 @@ public class BiobuzzAutoGS extends OpMode {
     }
 
     private void startParkingFromCurrentPose() {
-        if (pollenServo != null) pollenServo.setPower(SERVO_STOP_POWER);
         if (outtake != null) outtake.setVelocity(0.0);
         if (follower != null) {
             Pose pose = follower.pose();
