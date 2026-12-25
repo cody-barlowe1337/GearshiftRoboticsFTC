@@ -26,7 +26,7 @@ public class FirstAuto extends LinearOpMode {
     // Default starting pose
     private final Pose start = poseFactory.of(56, 8, 0);
 
-    // 2 feet = 24 inches forward along +X (keeping Y and heading the same)
+    // 2 feet = 24 inches forward along +X (keeping Y and heading the same) :)
     private final Pose forward2Ft = poseFactory.of(start.x() + 24, start.y(), start.heading());
 
     public Command follow(Follower follower, Path path) {
