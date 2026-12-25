@@ -66,7 +66,6 @@ public class BiobuzzAutoGS extends OpMode {
     // Pre-built Paths
     private Path toFlowerPath;
     private Path returnToShootPath;
-
     @Override
     public void init() {
         follower = Constants.create(hardwareMap);
@@ -84,6 +83,7 @@ public class BiobuzzAutoGS extends OpMode {
 
         toFlowerPath = line(startPose, flowerPose).linear(startPose, flowerPose);
         returnToShootPath = line(flowerPose, shootPose).linear(flowerPose, shootPose);
+
     }
 
     @Override
@@ -153,6 +153,7 @@ public class BiobuzzAutoGS extends OpMode {
 
             case RETURN_TO_SHOOT:
                 if (follower != null && follower.completion() >= 0.99) {
+                    //Check for yaw alignment (safety measure) for Apriltag detection
                     state = AutoState.WAIT_FOR_APRILTAG;
                 }
                 break;
