@@ -23,20 +23,21 @@ public class FirstAuto extends LinearOpMode {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
+    // Default starting pose
     private final Pose start = poseFactory.of(56, 8, 0);
-    private final Pose path1 = poseFactory.of(56, 32, 0);
 
-    // Helper command to follow a Path with PedroPathing v3
+    // 2 feet = 24 inches forward along +X (keeping Y and heading the same)
+    private final Pose forward2Ft = poseFactory.of(start.x() + 24, start.y(), start.heading());
+
     public Command follow(Follower follower, Path path) {
         return Command.build()
                 .setStart(() -> follower.follow(path))
                 .setDone(() -> !follower.isBusy());
     }
 
-    // Autonomous routine
     public Command autoRoutine() {
         return sequential(
-                follow(follower, path1())
+                follow(follower, forwardPath())
         );
     }
 
@@ -70,7 +71,7 @@ public class FirstAuto extends LinearOpMode {
         }
     }
 
-    public Path path1() {
-        return Paths.line(start, path1).constant(path1);
+    public Path forwardPath() {
+        return Paths.line(start, forward2Ft).constant(forward2Ft);
     }
 }
