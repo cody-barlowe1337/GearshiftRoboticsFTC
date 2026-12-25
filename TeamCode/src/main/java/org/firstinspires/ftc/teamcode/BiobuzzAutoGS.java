@@ -10,9 +10,9 @@ import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.pedropathing.Constants;
@@ -37,7 +37,7 @@ public class BiobuzzAutoGS extends OpMode {
     // Hardware
     private Follower follower;
     private DcMotorEx outtake;
-    private Servo pollenServo;
+    private CRServo pollenServo;
     private Limelight3A limelight;
 
     // Timers & State
@@ -49,8 +49,8 @@ public class BiobuzzAutoGS extends OpMode {
     // Tuning Constants
     private static final double TARGET_OUTTAKE_VELOCITY = 1600.0; // ticks/sec
     private static final double VELOCITY_TOLERANCE = 50.0;
-    private static final double SERVO_STOP_POS = 0.25;
-    private static final double SERVO_SHOOT_POS = 0.75;
+    private static final double SERVO_STOP_POWER = 0.0;
+    private static final double SERVO_SHOOT_POWER = -1.0;
     private static final double SHOT_DURATION_SEC = 1.6;
     private static final double INTAKE_DURATION_SEC = 1.5;
     private static final double AUTO_LENGTH_SEC = 30.0;
@@ -75,8 +75,8 @@ public class BiobuzzAutoGS extends OpMode {
         outtake = hardwareMap.get(DcMotorEx.class, "outtake");
         outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        pollenServo = hardwareMap.get(Servo.class, "pollenServo");
-        pollenServo.setPosition(SERVO_STOP_POS);
+        pollenServo = hardwareMap.get(CRServo.class, "pollenServo");
+        pollenServo.setPower(SERVO_STOP_POWER);
 
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
@@ -121,7 +121,7 @@ public class BiobuzzAutoGS extends OpMode {
         switch (state) {
             case SPIN_UP_FIRST:
                 if (isOuttakeAtSpeed()) {
-                    if (pollenServo != null) pollenServo.setPosition(SERVO_SHOOT_POS);
+                    if (pollenServo != null) pollenServo.setPower(SERVO_SHOOT_POWER);
                     stateTimer.reset();
                     state = AutoState.SHOOT_FIRST;
                 }
@@ -129,7 +129,7 @@ public class BiobuzzAutoGS extends OpMode {
 
             case SHOOT_FIRST:
                 if (stateTimer.seconds() >= SHOT_DURATION_SEC) {
-                    if (pollenServo != null) pollenServo.setPosition(SERVO_STOP_POS);
+                    if (pollenServo != null) pollenServo.setPower(SERVO_STOP_POWER);
                     if (outtake != null) outtake.setVelocity(0.0);
                     if (follower != null) follower.follow(toFlowerPath);
                     state = AutoState.GO_TO_FLOWER;
@@ -160,7 +160,7 @@ public class BiobuzzAutoGS extends OpMode {
             case WAIT_FOR_APRILTAG:
                 if (outtake != null) outtake.setVelocity(TARGET_OUTTAKE_VELOCITY);
                 if (isAprilTagVisible() && isOuttakeAtSpeed()) {
-                    if (pollenServo != null) pollenServo.setPosition(SERVO_SHOOT_POS);
+                    if (pollenServo != null) pollenServo.setPower(SERVO_SHOOT_POWER);
                     stateTimer.reset();
                     state = AutoState.SHOOT_SECOND;
                 }
@@ -191,7 +191,7 @@ public class BiobuzzAutoGS extends OpMode {
     @Override
     public void stop() {
         if (pollenServo != null) {
-            pollenServo.setPosition(SERVO_STOP_POS);
+            pollenServo.setPower(SERVO_STOP_POWER);
         }
         if (outtake != null) {
             outtake.setVelocity(0.0);
@@ -212,7 +212,7 @@ public class BiobuzzAutoGS extends OpMode {
     }
 
     private void startParkingFromCurrentPose() {
-        if (pollenServo != null) pollenServo.setPosition(SERVO_STOP_POS);
+        if (pollenServo != null) pollenServo.setPower(SERVO_STOP_POWER);
         if (outtake != null) outtake.setVelocity(0.0);
         if (follower != null) {
             Pose pose = follower.pose();
