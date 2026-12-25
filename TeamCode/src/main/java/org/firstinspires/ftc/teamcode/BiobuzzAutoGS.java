@@ -18,6 +18,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.pedropathing.Constants;
 
 
+@SuppressWarnings("unused")
 @Autonomous(name = "BiobuzzAutoGS", group = "Autonomous")
 public class BiobuzzAutoGS extends OpMode {
 
@@ -86,16 +87,27 @@ public class BiobuzzAutoGS extends OpMode {
     }
 
     @Override
+    public void init_loop() {
+        if (follower != null) {
+            follower.update();
+        }
+    }
+
+    @Override
     public void start() {
         matchTimer.reset();
         stateTimer.reset();
         state = AutoState.SPIN_UP_FIRST;
-        outtake.setVelocity(TARGET_OUTTAKE_VELOCITY);
+        if (outtake != null) {
+            outtake.setVelocity(TARGET_OUTTAKE_VELOCITY);
+        }
     }
 
     @Override
     public void loop() {
-        follower.update();
+        if (follower != null) {
+            follower.update();
+        }
 
         // Global park safety check
         if (!parkAbortTriggered
@@ -109,7 +121,7 @@ public class BiobuzzAutoGS extends OpMode {
         switch (state) {
             case SPIN_UP_FIRST:
                 if (isOuttakeAtSpeed()) {
-                    pollenServo.setPosition(SERVO_SHOOT_POS);
+                    if (pollenServo != null) pollenServo.setPosition(SERVO_SHOOT_POS);
                     stateTimer.reset();
                     state = AutoState.SHOOT_FIRST;
                 }
@@ -117,15 +129,15 @@ public class BiobuzzAutoGS extends OpMode {
 
             case SHOOT_FIRST:
                 if (stateTimer.seconds() >= SHOT_DURATION_SEC) {
-                    pollenServo.setPosition(SERVO_STOP_POS);
-                    outtake.setVelocity(0.0);
-                    follower.follow(toFlowerPath);
+                    if (pollenServo != null) pollenServo.setPosition(SERVO_STOP_POS);
+                    if (outtake != null) outtake.setVelocity(0.0);
+                    if (follower != null) follower.follow(toFlowerPath);
                     state = AutoState.GO_TO_FLOWER;
                 }
                 break;
 
             case GO_TO_FLOWER:
-                if (follower.completion() >= 0.99) {
+                if (follower != null && follower.completion() >= 0.99) {
                     stateTimer.reset();
                     state = AutoState.INTAKE_POLLEN;
                 }
@@ -133,22 +145,22 @@ public class BiobuzzAutoGS extends OpMode {
 
             case INTAKE_POLLEN:
                 if (stateTimer.seconds() >= INTAKE_DURATION_SEC) {
-                    outtake.setVelocity(TARGET_OUTTAKE_VELOCITY);
-                    follower.follow(returnToShootPath);
+                    if (outtake != null) outtake.setVelocity(TARGET_OUTTAKE_VELOCITY);
+                    if (follower != null) follower.follow(returnToShootPath);
                     state = AutoState.RETURN_TO_SHOOT;
                 }
                 break;
 
             case RETURN_TO_SHOOT:
-                if (follower.completion() >= 0.99) {
+                if (follower != null && follower.completion() >= 0.99) {
                     state = AutoState.WAIT_FOR_APRILTAG;
                 }
                 break;
 
             case WAIT_FOR_APRILTAG:
-                outtake.setVelocity(TARGET_OUTTAKE_VELOCITY);
+                if (outtake != null) outtake.setVelocity(TARGET_OUTTAKE_VELOCITY);
                 if (isAprilTagVisible() && isOuttakeAtSpeed()) {
-                    pollenServo.setPosition(SERVO_SHOOT_POS);
+                    if (pollenServo != null) pollenServo.setPosition(SERVO_SHOOT_POS);
                     stateTimer.reset();
                     state = AutoState.SHOOT_SECOND;
                 }
@@ -161,7 +173,7 @@ public class BiobuzzAutoGS extends OpMode {
                 break;
 
             case PARK:
-                if (follower.completion() >= 0.99) {
+                if (follower != null && follower.completion() >= 0.99) {
                     state = AutoState.DONE;
                 }
                 break;
@@ -172,34 +184,42 @@ public class BiobuzzAutoGS extends OpMode {
 
         telemetry.addData("State", state);
         telemetry.addData("Match Time", "%.1f", matchTimer.seconds());
-        telemetry.addData("Outtake Vel", "%.0f", outtake.getVelocity());
+        telemetry.addData("Outtake Vel", "%.0f", outtake != null ? outtake.getVelocity() : 0.0);
         telemetry.update();
     }
 
     @Override
     public void stop() {
-        pollenServo.setPosition(SERVO_STOP_POS);
-        outtake.setVelocity(0.0);
+        if (pollenServo != null) {
+            pollenServo.setPosition(SERVO_STOP_POS);
+        }
+        if (outtake != null) {
+            outtake.setVelocity(0.0);
+        }
         if (limelight != null) {
             limelight.stop();
         }
     }
 
     private boolean isOuttakeAtSpeed() {
-        return Math.abs(outtake.getVelocity() - TARGET_OUTTAKE_VELOCITY) <= VELOCITY_TOLERANCE;
+        return outtake != null && Math.abs(outtake.getVelocity() - TARGET_OUTTAKE_VELOCITY) <= VELOCITY_TOLERANCE;
     }
 
     private boolean isAprilTagVisible() {
+        if (limelight == null) return false;
         LLResult result = limelight.getLatestResult();
-        return result != null && result.isValid() && !result.getFiducialResults().isEmpty();
+        return result != null && result.isValid() && result.getFiducialResults() != null && !result.getFiducialResults().isEmpty();
     }
 
     private void startParkingFromCurrentPose() {
-        pollenServo.setPosition(SERVO_STOP_POS);
-        outtake.setVelocity(0.0);
-        Pose current = follower.pose();
-        Path parkPath = line(current, parkPose).linear(current, parkPose);
-        follower.follow(parkPath);
+        if (pollenServo != null) pollenServo.setPosition(SERVO_STOP_POS);
+        if (outtake != null) outtake.setVelocity(0.0);
+        if (follower != null) {
+            Pose pose = follower.pose();
+            Pose current = (pose != null) ? pose : startPose;
+            Path parkPath = line(current, parkPose).linear(current, parkPose);
+            follower.follow(parkPath);
+        }
         state = AutoState.PARK;
     }
 }
