@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.autonomous;
+package org.firstinspires.ftc.teamcode.pedropathing;
 
 import com.pedropathing.api.Paths;
 import com.pedropathing.api.PoseFactory;
@@ -14,10 +14,8 @@ import static com.pedropathing.ivy.groups.Groups.sequential;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
-import org.firstinspires.ftc.teamcode.pedropathing.Constants;
-
 @Autonomous(name = "AutoPath", group = "Autonomous")
-public class FirstAuto extends LinearOpMode {
+public class PedroPathingTestGS extends LinearOpMode {
 
     private Follower follower;
 
