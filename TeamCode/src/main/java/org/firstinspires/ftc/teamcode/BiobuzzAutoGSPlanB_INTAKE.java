@@ -27,7 +27,7 @@ import java.util.List;
 
 @SuppressWarnings("unused")
 @Autonomous(name = "BiobuzzAutoGS", group = "Autonomous")
-public class BiobuzzAutoGS extends OpMode {
+public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
 
     private enum AutoState {
         SPIN_UP_FIRST,
