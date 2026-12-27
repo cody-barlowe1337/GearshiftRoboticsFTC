@@ -31,8 +31,9 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
     private enum AutoState {
         SPIN_UP_FIRST,
         SHOOT_FIRST,
-        GO_TO_FLOWER,
-        INTAKE_POLLEN,
+        Collect_2ndPOLLEN,
+        Collect_3rdPOLLEN,
+        Collect_4thPOLLEN,
         RETURN_TO_SHOOT,
         WAIT_FOR_APRILTAG,
         SHOOT_SECOND,
@@ -70,7 +71,6 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
     private final Pose parkPose = p.of(60.0, 24.0, 0.0);
 
     // Pre-built Paths
-    private Path toFlowerPath;
     private Path returnToShootPath;
     private volatile String cameraStatus = "Opening";
 
@@ -107,7 +107,6 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
             }
         });
 
-        toFlowerPath = line(startPose, flowerPose).linear(startPose, flowerPose);
         returnToShootPath = line(flowerPose, shootPose).linear(flowerPose, shootPose);
     }
 
@@ -153,35 +152,28 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
 
             case SHOOT_FIRST:
                 if (stateTimer.seconds() >= SHOT_DURATION_SEC) {
-                    if (outtake != null) outtake.setVelocity(0.0);
-                    if (follower != null) follower.follow(toFlowerPath);
-                    state = AutoState.GO_TO_FLOWER;
+                    if (outtake != null) outtake.setVelocity(0.0); // done with shooting so resting the outtake.
+
+                    collectPollen(startPose, AutoState.Collect_2ndPOLLEN);
                 }
                 break;
 
-            case GO_TO_FLOWER:
-                Pose targetPollenPose = getNearestPollenTargetPose();
-                Pose currentPose = (follower != null && follower.pose() != null) ? follower.pose() : startPose;
-
-                if (follower != null && !follower.isBusy()) {
-                    Path ToFlower = line(currentPose, targetPollenPose).linear(currentPose, targetPollenPose);
-                    follower.follow(ToFlower);
-                }
-
+            case Collect_2ndPOLLEN:
                 if (follower != null && follower.completion() >= 0.99) {
-                    stateTimer.reset();
-                    state = AutoState.INTAKE_POLLEN;
+                    Pose currentPose = follower.pose();
+                    collectPollen(currentPose, AutoState.Collect_3rdPOLLEN);
                 }
                 break;
-
-            case INTAKE_POLLEN:
-                if (intake != null) intake.setPower(1.0);
-
-                if (stateTimer.seconds() >= INTAKE_DURATION_SEC) {
-                    if (intake != null) intake.setPower(0.0);
-                    if (outtake != null) outtake.setVelocity(TARGET_OUTTAKE_VELOCITY);
-                    if (follower != null) follower.follow(returnToShootPath);
-                    state = AutoState.RETURN_TO_SHOOT;
+            case Collect_3rdPOLLEN:
+                if (follower != null && follower.completion() >= 0.99) {
+                    Pose currentPose = follower.pose();
+                    collectPollen(currentPose, AutoState.Collect_4thPOLLEN);
+                }
+                break;
+            case Collect_4thPOLLEN:
+                if (follower != null && follower.completion() >= 0.99) {
+                    Pose currentPose = follower.pose();
+                    collectPollen(currentPose, AutoState.RETURN_TO_SHOOT);
                 }
                 break;
 
@@ -219,6 +211,16 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
         telemetry.addData("Match Time", "%.1f", matchTimer.seconds());
         telemetry.addData("Outtake Vel", "%.0f", outtake != null ? outtake.getVelocity() : 0.0);
         telemetry.update();
+    }
+
+    private void collectPollen(Pose currentPose, AutoState nextState) {
+        if (follower != null) {
+            Pose targetPollenPose = getNearestPollenTargetPose();
+            Path toTheNearestPollen = line(startPose, targetPollenPose).linear(startPose, targetPollenPose);
+            follower.follow(toTheNearestPollen);
+
+            state = nextState;
+        }
     }
 
     @Override
