@@ -36,8 +36,7 @@ public class BiobuzzAutoGS extends OpMode {
     private Follower follower;
     private DcMotorEx outtake;
     private Limelight3A limelight;
-    private OpenCvWebcam c920Webcam;
-    private YoloPipeline yoloPipeline;
+
 
     // Timers & State
     private AutoState state = AutoState.SPIN_UP_FIRST;
