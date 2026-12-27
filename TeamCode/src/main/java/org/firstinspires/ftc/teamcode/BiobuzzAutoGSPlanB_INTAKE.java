@@ -17,7 +17,6 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.pedropathing.Constants;
 
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
-import org.firstinspires.ftc.teamcode.vision.C920VisionTest;
 import org.firstinspires.ftc.teamcode.vision.YoloPipeline;
 import org.openftc.easyopencv.OpenCvCamera;
 import org.openftc.easyopencv.OpenCvCameraFactory;
@@ -89,16 +88,16 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
 
         int viewId = hardwareMap.appContext.getResources().getIdentifier(
                 "cameraMonitorViewId", "id", hardwareMap.appContext.getPackageName());
-        final OpenCvWebcam webcam = OpenCvCameraFactory.getInstance()
+        c920Webcam = OpenCvCameraFactory.getInstance()
                 .createWebcam(hardwareMap.get(WebcamName.class, "Webcam 1"), viewId);
 
-        YoloPipeline pipeline = new YoloPipeline(hardwareMap.appContext);
-        webcam.setPipeline(pipeline);
+        yoloPipeline = new YoloPipeline(hardwareMap.appContext);
+        c920Webcam.setPipeline(yoloPipeline);
 
-        webcam.openCameraDeviceAsync(new OpenCvCamera.AsyncCameraOpenListener() {
+        c920Webcam.openCameraDeviceAsync(new OpenCvCamera.AsyncCameraOpenListener() {
             @Override
             public void onOpened() {
-                webcam.startStreaming(640, 480, OpenCvCameraRotation.UPRIGHT);
+                c920Webcam.startStreaming(640, 480, OpenCvCameraRotation.UPRIGHT);
                 cameraStatus = "Streaming";
             }
 
@@ -110,8 +109,6 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
 
         toFlowerPath = line(startPose, flowerPose).linear(startPose, flowerPose);
         returnToShootPath = line(flowerPose, shootPose).linear(flowerPose, shootPose);
-
-
     }
 
     @Override
@@ -162,11 +159,34 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
                 }
                 break;
 
-            //C920 detects the nearest pollen (most likely in the flower) and makes a Pedro Path from its current pose to the pose of the nearest pollen (most likely in the flower).
+            case GO_TO_FLOWER:
+                Pose targetPollenPose = getNearestPollenTargetPose();
+                Pose currentPose = (follower != null && follower.pose() != null) ? follower.pose() : startPose;
+
+                if (follower != null && !follower.isBusy()) {
+                    Path ToFlower = line(currentPose, targetPollenPose).linear(currentPose, targetPollenPose);
+                    follower.follow(ToFlower);
+                }
+
+                if (follower != null && follower.completion() >= 0.99) {
+                    stateTimer.reset();
+                    state = AutoState.INTAKE_POLLEN;
+                }
+                break;
+
+            case INTAKE_POLLEN:
+                if (intake != null) intake.setPower(1.0);
+
+                if (stateTimer.seconds() >= INTAKE_DURATION_SEC) {
+                    if (intake != null) intake.setPower(0.0);
+                    if (outtake != null) outtake.setVelocity(TARGET_OUTTAKE_VELOCITY);
+                    if (follower != null) follower.follow(returnToShootPath);
+                    state = AutoState.RETURN_TO_SHOOT;
+                }
+                break;
 
             case RETURN_TO_SHOOT:
                 if (follower != null && follower.completion() >= 0.99) {
-                    //Check for yaw alignment (safety measure) for Apriltag detection
                     state = AutoState.WAIT_FOR_APRILTAG;
                 }
                 break;
@@ -209,6 +229,9 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
         if (limelight != null) {
             limelight.stop();
         }
+        if (c920Webcam != null) {
+            c920Webcam.closeCameraDevice();
+        }
     }
 
     private boolean isOuttakeAtSpeed() {
@@ -229,7 +252,48 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
             Path parkPath = line(current, parkPose).linear(current, parkPose);
             follower.follow(parkPath);
         }
-        //Here is the code I will write for the Pedro Path between the current pose of the robot to the coordinates of the nearest pollen detected by the C920
         state = AutoState.PARK;
+    }
+
+    private Pose getNearestPollenTargetPose() {
+        Pose currentPose = (follower != null && follower.pose() != null) ? follower.pose() : startPose;
+
+        if (yoloPipeline == null) {
+            return flowerPose;
+        }
+
+        List<YoloPipeline.Detection> detections = yoloPipeline.getLatestDetections();
+        YoloPipeline.Detection nearestPollen = null;
+        double maxY = -1;
+
+        for (YoloPipeline.Detection det : detections) {
+            if (det.label != null && det.label.equalsIgnoreCase("pollen")) {
+                int centerY = det.box.y + det.box.height / 2;
+                if (centerY > maxY) {
+                    maxY = centerY;
+                    nearestPollen = det;
+                }
+            }
+        }
+
+        if (nearestPollen == null) {
+            telemetry.addData("C920 Vision", "No pollen visible, using default flowerPose");
+            return flowerPose;
+        }
+
+        int centerX = nearestPollen.box.x + nearestPollen.box.width / 2;
+        int centerY = nearestPollen.box.y + nearestPollen.box.height / 2;
+
+        double offsetXInches = (centerX - 320) * 0.05;
+        double forwardInches = Math.max(12.0, (480 - centerY) * 0.10 + 6.0);
+
+        double headingRad = Math.toRadians(currentPose.heading());
+        double targetX = currentPose.x() + (forwardInches * Math.cos(headingRad) - offsetXInches * Math.sin(headingRad));
+        double targetY = currentPose.y() + (forwardInches * Math.sin(headingRad) + offsetXInches * Math.cos(headingRad));
+
+        telemetry.addData("C920 Vision", "Pollen detected at X=%d Y=%d -> Target (%.1f, %.1f)",
+                centerX, centerY, targetX, targetY);
+
+        return p.of(targetX, targetY, currentPose.heading());
     }
 }
