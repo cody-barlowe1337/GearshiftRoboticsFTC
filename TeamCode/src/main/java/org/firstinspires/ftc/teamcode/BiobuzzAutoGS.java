@@ -16,15 +16,6 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.pedropathing.Constants;
 
-import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
-import org.firstinspires.ftc.teamcode.vision.C920VisionTest;
-import org.firstinspires.ftc.teamcode.vision.YoloPipeline;
-import org.openftc.easyopencv.OpenCvCamera;
-import org.openftc.easyopencv.OpenCvCameraFactory;
-import org.openftc.easyopencv.OpenCvCameraRotation;
-import org.openftc.easyopencv.OpenCvWebcam;
-import java.util.List;
-
 @SuppressWarnings("unused")
 @Autonomous(name = "BiobuzzAutoGS", group = "Autonomous")
 public class BiobuzzAutoGS extends OpMode {
