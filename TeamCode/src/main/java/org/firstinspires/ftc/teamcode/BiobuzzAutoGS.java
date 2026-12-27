@@ -16,6 +16,14 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.pedropathing.Constants;
 
+import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
+import org.firstinspires.ftc.teamcode.vision.C920VisionTest;
+import org.firstinspires.ftc.teamcode.vision.YoloPipeline;
+import org.openftc.easyopencv.OpenCvCamera;
+import org.openftc.easyopencv.OpenCvCameraFactory;
+import org.openftc.easyopencv.OpenCvCameraRotation;
+import org.openftc.easyopencv.OpenCvWebcam;
+import java.util.List;
 
 @SuppressWarnings("unused")
 @Autonomous(name = "BiobuzzAutoGS", group = "Autonomous")
@@ -36,8 +44,9 @@ public class BiobuzzAutoGS extends OpMode {
     // Hardware
     private Follower follower;
     private DcMotorEx outtake;
-
     private Limelight3A limelight;
+    private OpenCvWebcam c920Webcam;
+    private YoloPipeline yoloPipeline;
 
     // Timers & State
     private AutoState state = AutoState.SPIN_UP_FIRST;
@@ -55,14 +64,15 @@ public class BiobuzzAutoGS extends OpMode {
 
     // Poses (Pedro Pathing 3 PoseFactory in degrees)
     private final PoseFactory p = PoseFactory.degrees();
-    private final Pose startPose = p.of(24.0, 24.0, 0.0);
-    private final Pose flowerPose = p.of(48.0, 48.0, 0.0);
-    private final Pose shootPose = p.of(24.0, 24.0, 0.0);
+    private final Pose startPose = p.of(-60.0, -12.0, 0.0);
+    private final Pose flowerPose = p.of(-72.0, -24.0, 0.0);
+    private final Pose shootPose = p.of(-60.0, -12.0, 0.0);
     private final Pose parkPose = p.of(60.0, 24.0, 0.0);
 
     // Pre-built Paths
     private Path toFlowerPath;
     private Path returnToShootPath;
+
     @Override
     public void init() {
         follower = Constants.create(hardwareMap);
@@ -71,13 +81,15 @@ public class BiobuzzAutoGS extends OpMode {
         outtake = hardwareMap.get(DcMotorEx.class, "outtake");
         outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
         limelight.start();
 
+
+
         toFlowerPath = line(startPose, flowerPose).linear(startPose, flowerPose);
         returnToShootPath = line(flowerPose, shootPose).linear(flowerPose, shootPose);
+
 
     }
 
@@ -116,7 +128,6 @@ public class BiobuzzAutoGS extends OpMode {
         switch (state) {
             case SPIN_UP_FIRST:
                 if (isOuttakeAtSpeed()) {
-
                     stateTimer.reset();
                     state = AutoState.SHOOT_FIRST;
                 }
@@ -124,7 +135,6 @@ public class BiobuzzAutoGS extends OpMode {
 
             case SHOOT_FIRST:
                 if (stateTimer.seconds() >= SHOT_DURATION_SEC) {
-
                     if (outtake != null) outtake.setVelocity(0.0);
                     if (follower != null) follower.follow(toFlowerPath);
                     state = AutoState.GO_TO_FLOWER;
@@ -156,7 +166,6 @@ public class BiobuzzAutoGS extends OpMode {
             case WAIT_FOR_APRILTAG:
                 if (outtake != null) outtake.setVelocity(TARGET_OUTTAKE_VELOCITY);
                 if (isAprilTagVisible() && isOuttakeAtSpeed()) {
-
                     stateTimer.reset();
                     state = AutoState.SHOOT_SECOND;
                 }

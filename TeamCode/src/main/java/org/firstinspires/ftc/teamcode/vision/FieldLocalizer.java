@@ -976,7 +976,7 @@ public class FieldLocalizer {
         hasTag = false;
         visionAccepted = false;
 
-        rejectionReason = "";
+        rejectionReason = "I have no clue";
     }
 
 
