@@ -25,7 +25,7 @@ import org.openftc.easyopencv.OpenCvWebcam;
 import java.util.List;
 
 @SuppressWarnings("unused")
-@Autonomous(name = "BiobuzzAutoGS", group = "Autonomous")
+@Autonomous(name = "BiobuzzAutoGSPlanB_INTAKE", group = "Autonomous")
 public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
 
     private enum AutoState {
@@ -65,10 +65,11 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
 
     // Poses (Pedro Pathing 3 PoseFactory in degrees)
     private final PoseFactory p = PoseFactory.degrees();
-    private final Pose startPose = p.of(-60.0, -12.0, 0.0);
-    private final Pose flowerPose = p.of(-72.0, -24.0, 0.0);
-    private final Pose shootPose = p.of(-60.0, -12.0, 0.0);
-    private final Pose parkPose = p.of(60.0, 24.0, 0.0);
+    private final Pose startPose = p.of(12.0, -60.0, 0.0);
+    private final Pose flowerPose = p.of(24.0, -72.0, 0.0);
+    private final Pose shootPose = p.of(12.0, -60.0, 0.0);
+    private final Pose parkPose = p.of(72.0, 24.0, 0.0);//The y-coordinate is inaccurate as the parking
+    //zone isn't defined at this moment.
 
     // Pre-built Paths
     private Path returnToShootPath;
@@ -81,6 +82,9 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
 
         outtake = hardwareMap.get(DcMotorEx.class, "outtake");
         outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
+        intake = hardwareMap.get(DcMotorEx.class, "intake");
+        intake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
@@ -178,6 +182,7 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
                 break;
 
             case RETURN_TO_SHOOT:
+                if (intake != null) intake.setPower(0.0);
                 if (follower != null && follower.completion() >= 0.99) {
                     state = AutoState.WAIT_FOR_APRILTAG;
                 }
@@ -214,9 +219,12 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
     }
 
     private void collectPollen(Pose currentPose, AutoState nextState) {
+        if (intake != null) {
+            intake.setPower(1.0); // Runs intake motor clockwise (forward) to pull in pollen
+        }
         if (follower != null) {
             Pose targetPollenPose = getNearestPollenTargetPose();
-            Path toTheNearestPollen = line(startPose, targetPollenPose).linear(startPose, targetPollenPose);
+            Path toTheNearestPollen = line(currentPose, targetPollenPose).linear(currentPose, targetPollenPose);
             follower.follow(toTheNearestPollen);
 
             state = nextState;
@@ -225,6 +233,9 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
 
     @Override
     public void stop() {
+        if (intake != null) {
+            intake.setPower(0.0);
+        }
         if (outtake != null) {
             outtake.setVelocity(0.0);
         }
