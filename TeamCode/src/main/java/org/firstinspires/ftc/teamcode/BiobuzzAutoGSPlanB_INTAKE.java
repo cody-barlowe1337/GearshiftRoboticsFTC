@@ -65,10 +65,11 @@ public class BiobuzzAutoGSPlanB_INTAKE extends OpMode {
 
     // Poses (Pedro Pathing 3 PoseFactory in degrees)
     private final PoseFactory p = PoseFactory.degrees();
-    private final Pose startPose = p.of(12.0, 60.0, 0.0);
-    private final Pose flowerPose = p.of(4.0, 48.0, 0.0);
-    private final Pose shootPose = p.of(12.0, 60.0, 0.0);
-    private final Pose parkPose = p.of(12.0, 12.0, 0.0);
+    private final Pose startPose = p.of(12.0, -60.0, 0.0);
+    private final Pose flowerPose = p.of(24.0, -72.0, 0.0);
+    private final Pose shootPose = p.of(12.0, -60.0, 0.0);
+    private final Pose parkPose = p.of(72.0, 24.0, 0.0);//The y-coordinate is inaccurate as the parking
+    //zone isn't defined at this moment.
 
     // Pre-built Paths
     private Path returnToShootPath;
